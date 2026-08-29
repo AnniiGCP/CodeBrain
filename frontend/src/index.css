@@ -1,0 +1,89 @@
+@import "tailwindcss";
+
+:root {
+  --bg-ide: #1e1e1e;
+  --bg-sidebar: #252526;
+  --bg-activity-bar: #333333;
+  --bg-editor: #1e1e1e;
+  --bg-tab-active: #1e1e1e;
+  --bg-tab-inactive: #2d2d2d;
+  --bg-tab-hover: #2a2d2e;
+  --bg-panel: #1e1e1e;
+  --bg-status-bar: #007acc;
+  --border-color: #3c3c3c;
+  --border-subtle: #2d2d2d;
+  --accent-color: #007acc;
+  --accent-hover: #0098ff;
+  --text-primary: #cccccc;
+  --text-muted: #858585;
+  --text-bright: #ffffff;
+  --status-error: #f48771;
+  --status-warning: #cca700;
+  --status-info: #75beff;
+  --status-success: #89d185;
+}
+
+body {
+  margin: 0;
+  padding: 0;
+  background-color: var(--bg-ide);
+  color: var(--text-primary);
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  overflow: hidden;
+  user-select: none;
+  height: 100vh;
+  width: 100vw;
+}
+
+/* Custom Scrollbars matching VS Code */
+::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background: rgba(121, 121, 121, 0.4);
+  border-radius: 2px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: rgba(100, 100, 100, 0.7);
+}
+
+::-webkit-scrollbar-corner {
+  background: transparent;
+}
+
+/* Monospace text */
+.font-mono {
+  font-family: "Cascadia Code", "Fira Code", Consolas, "Courier New", monospace;
+}
+
+/* Tab active indicator */
+.tab-active-top-border {
+  border-top: 2px solid var(--accent-color);
+}
+
+/* Activity bar active border */
+.activity-bar-active {
+  border-left: 2px solid #ffffff;
+  color: #ffffff;
+  background-color: rgba(255, 255, 255, 0.05);
+}
+
+/* Resizable divider style */
+.resize-handle {
+  position: relative;
+  background-color: var(--border-color);
+  transition: background-color 0.15s ease;
+  z-index: 10;
+}
+
+.resize-handle:hover,
+.resize-handle[data-resize-handle-active] {
+  background-color: var(--accent-color);
+}

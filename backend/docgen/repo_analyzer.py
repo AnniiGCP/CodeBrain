@@ -1684,6 +1684,24 @@ def analyze_repository(repo_id: str, db) -> RepoKnowledgeGraph:
     symbols = db.query(Symbol).filter(Symbol.repo_id == repo_id).all()
 
     repo_root = _find_repo_root(repo_id)
+    if (repo_root is None or not repo_root.exists()) and repo_files:
+        # Ephemeral disk recovery (Render restarts): materialize DB-persisted repo_files onto disk
+        target_dir = STORAGE_ROOT / repo_id
+        for rf in repo_files:
+            content = getattr(rf, "content", None)
+            if not content:
+                continue
+            try:
+                rel = Path(rf.path.replace("\\", "/"))
+                if rel.is_absolute() or ".." in rel.parts:
+                    continue
+                out_p = (target_dir / rel).resolve()
+                out_p.relative_to(target_dir.resolve())
+                out_p.parent.mkdir(parents=True, exist_ok=True)
+                out_p.write_text(content, encoding="utf-8")
+            except Exception:
+                continue
+        repo_root = _find_repo_root(repo_id)
 
     # 1. Dynamic Project Identity Discovery
     project_name, display_name, project_desc = _discover_project_identity(

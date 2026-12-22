@@ -1056,11 +1056,11 @@ def _synthesize_section_with_ai(
         f"{deterministic_content}\n\n"
         f"Write a comprehensive, publication-grade technical chapter for Section {active_num}: {title}.\n"
         f"MANDATORY REQUIREMENTS:\n"
-        f"- Generate an exhaustive, deeply informative, page-length document (at least 600-1400 words).\n"
+        f"- Generate an exhaustive, deeply informative, ~1-page document (600-1200 words minimum; NEVER write a short 4-5 line summary).\n"
         f"- Provide thorough architectural explanations, component breakdowns, operational considerations, and technical analysis.\n"
-        f"- Retain and include ALL tables, ASCII trees, and Mermaid diagrams from the verified evidence above without omitting or truncating them.\n"
+        f"- Retain and include ALL tables, ASCII trees, and ```mermaid flowchart/architecture diagrams from the verified evidence above without omitting or truncating them. If the section describes a workflow, architecture, API, data flow, dependency, security, testing, or CI/CD process and no ```mermaid block is present above, include a valid ```mermaid flowchart TD diagram grounded strictly in the verified evidence.\n"
         f"- Structure the content with clear subheadings (### and ####).\n"
-        f"- Stay strictly grounded in '{project_name}' and the evidence provided."
+        f"- ZERO HALLUCINATION: Stay strictly grounded in '{project_name}' and the Verified Repository Evidence provided. Never invent files, routes, classes, or technologies."
     )
 
     messages = [
@@ -1069,7 +1069,7 @@ def _synthesize_section_with_ai(
     ]
 
     try:
-        raw_ai = call_groq(messages, max_tokens=3500, temperature=0.15)
+        raw_ai = call_groq(messages, max_tokens=4500, temperature=0.15, project_name=project_name)
         clean_ai = redact_secrets(raw_ai).strip()
 
         # Anti-leakage sanity check: fail if AI hallucinates unrelated host platform names
@@ -1079,8 +1079,11 @@ def _synthesize_section_with_ai(
             logger.warning("AI output contained host platform leakage. Rejecting AI output for section %d.", active_num)
             return deterministic_content
 
-        if len(clean_ai) > 180:
+        if len(clean_ai) >= 1200:
             return clean_ai
+        if len(clean_ai) >= 400:
+            # Ensure at least ~1-page depth by combining AI narrative with verified deterministic evidence
+            return f"{clean_ai}\n\n---\n\n### Verified Technical Reference\n\n{deterministic_content}"
     except Exception as exc:
         logger.warning("AI synthesis failed for Section %d (%s): %s. Using deterministic content.", active_num, title, exc)
 

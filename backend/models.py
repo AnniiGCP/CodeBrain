@@ -262,13 +262,13 @@ class ConversationMessage(Base):
     conversation = relationship("Conversation", back_populates="messages")
 
 
-class ApinexDailyUsage(Base):
+class ExplabsDailyUsage(Base):
     """
-    Persistent daily token quota tracking for APInex GPT-6 Luna.
+    Persistent daily token quota tracking for Experimental Labs GPT-6 Luna (:free).
     Scoped by UTC calendar day (date='YYYY-MM-DD').
-    Provides persistent, transaction-safe tracking against the 315,000-token daily budget.
+    Provides persistent, transaction-safe tracking against the 1,500,000-token daily budget.
     """
-    __tablename__ = "apinex_daily_usage"
+    __tablename__ = "explabs_daily_usage"
 
     id = Column(Integer, primary_key=True, autoincrement=True)
     date = Column(String, unique=True, nullable=False, index=True)  # UTC date 'YYYY-MM-DD'

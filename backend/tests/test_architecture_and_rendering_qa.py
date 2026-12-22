@@ -144,7 +144,7 @@ def test_auto_routing_architecture():
     """Architecture tasks route to high-capacity reasoning models."""
     decision = get_model_for_task("ARCHITECTURE")
     assert decision["task"] == "ARCHITECTURE"
-    assert decision["provider"] in ("nvidia", "groq", "apinex")
+    assert decision["provider"] in ("nvidia", "groq", "explabs")
     assert "glm-5-3" in decision["modelId"] or "nemotron" in decision["modelId"] or "gpt-oss" in decision["modelId"] or "gpt-6-luna" in decision["modelId"]
 
 
@@ -152,7 +152,7 @@ def test_auto_routing_fast_chat():
     """Fast chat tasks route to low-latency models."""
     decision = get_model_for_task("FAST_CHAT")
     assert decision["task"] == "FAST_CHAT"
-    assert decision["provider"] in ("nvidia", "groq", "apinex")
+    assert decision["provider"] in ("nvidia", "groq", "explabs")
 
 
 def test_manual_model_selection_override():

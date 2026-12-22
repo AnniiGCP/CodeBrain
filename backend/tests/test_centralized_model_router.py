@@ -174,13 +174,13 @@ def test_api_endpoint_model_for_task():
         assert len(data["fallbackChain"]) >= 2
 
 
-def test_apinex_primary_policy_everywhere():
-    """Verify APInex is primary across tasks when AI_PRIMARY_PROVIDER is apinex."""
-    with patch.dict("os.environ", {"AI_PRIMARY_PROVIDER": "apinex", "APINEX_MODEL_ID": "free/gpt-6-luna"}):
+def test_explabs_primary_policy_everywhere():
+    """Verify Experimental Labs is primary across tasks when AI_PRIMARY_PROVIDER is explabs (local dev)."""
+    with patch.dict("os.environ", {"ENVIRONMENT": "development", "AI_PRIMARY_PROVIDER": "explabs", "EXPLABS_MODEL_ID": "gpt-6-luna:free"}):
         for task in ("DOCUMENTATION", "CODE_FIX", "ERROR_ANALYSIS", "PROJECT_OVERVIEW"):
             d = get_model_for_task(task)
-            assert d["provider"] == "apinex"
-            assert d["modelId"] == "free/gpt-6-luna"
+            assert d["provider"] == "explabs"
+            assert d["modelId"] == "gpt-6-luna:free"
             assert len(d["fallbackChain"]) >= 2
             assert d["fallbackChain"][0]["provider"] == "nvidia"
             assert d["fallbackChain"][1]["provider"] == "groq"
@@ -193,17 +193,18 @@ def test_user_provided_endpoint_primacy_across_sources():
     custom_prov = "openai-compatible"
     custom_model = "my-custom-qwen-coder"
 
-    for task in ("CODE_FIX", "DOCUMENTATION", "CODEBASE_CHAT", "ERROR_ANALYSIS"):
-        d = get_model_for_task(
-            task,
-            user_preferred_provider=custom_prov,
-            user_preferred_model=custom_model,
-        )
-        assert d["provider"] == custom_prov
-        assert d["modelId"] == custom_model
-        # First fallback is APInex, followed by NVIDIA
-        assert len(d["fallbackChain"]) >= 2
-        assert d["fallbackChain"][0]["provider"] == "apinex"
+    with patch.dict("os.environ", {"ENVIRONMENT": "development"}):
+        for task in ("CODE_FIX", "DOCUMENTATION", "CODEBASE_CHAT", "ERROR_ANALYSIS"):
+            d = get_model_for_task(
+                task,
+                user_preferred_provider=custom_prov,
+                user_preferred_model=custom_model,
+            )
+            assert d["provider"] == custom_prov
+            assert d["modelId"] == custom_model
+            # First fallback is Experimental Labs, followed by NVIDIA
+            assert len(d["fallbackChain"]) >= 2
+            assert d["fallbackChain"][0]["provider"] == "explabs"
 
     # Test Anthropic-compatible custom endpoint
     anth_prov = "anthropic-compatible"
@@ -216,5 +217,5 @@ def test_user_provided_endpoint_primacy_across_sources():
         )
         assert d["provider"] == anth_prov
         assert d["modelId"] == anth_model
-        assert d["fallbackChain"][0]["provider"] == "apinex"
+        assert d["fallbackChain"][0]["provider"] == "explabs"
 

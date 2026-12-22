@@ -199,12 +199,14 @@ def generate_readme_endpoint(
             raise HTTPException(status_code=500, detail=f"README generation failed: {exc}")
 
         # Persist to database
+        from ai.config import get_model_for_task
+        active_doc_model = get_model_for_task("DOCUMENTATION").get("modelId", "gpt-6-luna:free")
         now = datetime.now(timezone.utc)
         saved = db.query(RepoReadme).filter(RepoReadme.repo_id == repo.id).first()
         if saved:
             saved.content = readme
             saved.source_fingerprint = current_fingerprint
-            saved.generator_model = "groq-llama-3.3-70b"
+            saved.generator_model = active_doc_model
             saved.status = "READY"
             saved.error = None
             saved.updated_at = now
@@ -214,7 +216,7 @@ def generate_readme_endpoint(
                 repo_id=repo.id,
                 content=readme,
                 source_fingerprint=current_fingerprint,
-                generator_model="groq-llama-3.3-70b",
+                generator_model=active_doc_model,
                 status="READY",
                 error=None,
                 created_at=now,

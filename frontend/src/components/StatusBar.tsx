@@ -9,8 +9,8 @@ import {
   CheckCircle2,
   RotateCcw,
 } from "lucide-react";
-import type { RepoSummary, PipelineStatusResponse, User, ApinexQuotaResponse } from "../types";
-import { fetchApinexQuota } from "../api";
+import type { RepoSummary, PipelineStatusResponse, User, ExplabsQuotaResponse } from "../types";
+import { fetchExplabsQuota } from "../api";
 
 interface StatusBarProps {
   activeRepo: RepoSummary | null;
@@ -59,17 +59,19 @@ const StatusBar: FC<StatusBarProps> = ({
   const [showIndentMenu, setShowIndentMenu] = useState(false);
   const indentMenuRef = useRef<HTMLDivElement>(null);
 
-  // ── APInex Quota Control State ───────────────────────────────────────────────
-  const [showApinexCard, setShowApinexCard] = useState(false);
-  const [quotaData, setQuotaData] = useState<ApinexQuotaResponse | null>(null);
+  // ── Experimental Labs Quota Control State ─────────────────────────────────
+  const isLocalhost = true;
+  const [showExplabsCard, setShowExplabsCard] = useState(false);
+  const [quotaData, setQuotaData] = useState<ExplabsQuotaResponse | null>(null);
   const [quotaLoading, setQuotaLoading] = useState(false);
-  const apinexCardRef = useRef<HTMLDivElement>(null);
+  const explabsCardRef = useRef<HTMLDivElement>(null);
 
-  // Load live APInex quota from authoritative backend
+  // Load live Experimental Labs quota from authoritative backend
   const loadQuota = async () => {
+    if (!isLocalhost) return;
     try {
       setQuotaLoading(true);
-      const res = await fetchApinexQuota();
+      const res = await fetchExplabsQuota();
       if (res) {
         setQuotaData(res);
       }
@@ -80,12 +82,13 @@ const StatusBar: FC<StatusBarProps> = ({
     }
   };
 
-  // Poll APInex quota periodically (every 45s) and on initial mount
+  // Poll Experimental Labs quota periodically (every 45s) and on initial mount
   useEffect(() => {
+    if (!isLocalhost) return;
     loadQuota();
     const interval = setInterval(loadQuota, 45000);
     return () => clearInterval(interval);
-  }, []);
+  }, [isLocalhost]);
 
   // Close menus on outside click or Escape
   useEffect(() => {
@@ -93,19 +96,19 @@ const StatusBar: FC<StatusBarProps> = ({
       if (indentMenuRef.current && !indentMenuRef.current.contains(e.target as Node)) {
         setShowIndentMenu(false);
       }
-      if (apinexCardRef.current && !apinexCardRef.current.contains(e.target as Node)) {
-        setShowApinexCard(false);
+      if (explabsCardRef.current && !explabsCardRef.current.contains(e.target as Node)) {
+        setShowExplabsCard(false);
       }
     };
 
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key === "Escape") {
         setShowIndentMenu(false);
-        setShowApinexCard(false);
+        setShowExplabsCard(false);
       }
     };
 
-    if (showIndentMenu || showApinexCard) {
+    if (showIndentMenu || showExplabsCard) {
       document.addEventListener("mousedown", handleClickOutside);
       document.addEventListener("keydown", handleKeyDown);
     }
@@ -113,7 +116,7 @@ const StatusBar: FC<StatusBarProps> = ({
       document.removeEventListener("mousedown", handleClickOutside);
       document.removeEventListener("keydown", handleKeyDown);
     };
-  }, [showIndentMenu, showApinexCard]);
+  }, [showIndentMenu, showExplabsCard]);
 
   const handleSelectIndent = (tabSize: number, insertSpaces: boolean) => {
     onChangeIndentation?.(tabSize, insertSpaces);
@@ -129,7 +132,7 @@ const StatusBar: FC<StatusBarProps> = ({
     return num.toLocaleString();
   };
 
-  const dailyBudget = quotaData?.daily_limit || 315000;
+  const dailyBudget = quotaData?.daily_limit || 1500000;
   const usedTokens = quotaData?.total_tokens || 0;
   const remainingTokens = quotaData?.remaining_tokens ?? Math.max(0, dailyBudget - usedTokens);
   const percentUsed = quotaData?.percent_used ?? (dailyBudget > 0 ? (usedTokens / dailyBudget) * 100 : 0);
@@ -309,17 +312,18 @@ const StatusBar: FC<StatusBarProps> = ({
           {activeLanguage}
         </button>
 
-        {/* ── Compact APInex Usage Control Popover Card ────────────────────── */}
-        <div className="relative" ref={apinexCardRef}>
+        {/* ── Compact Experimental Labs Usage Control Popover Card (Localhost Only) ── */}
+        {isLocalhost && (
+        <div className="relative" ref={explabsCardRef}>
           <button
             type="button"
             onClick={() => {
-              setShowApinexCard((prev) => !prev);
-              if (!showApinexCard) loadQuota();
+              setShowExplabsCard((prev) => !prev);
+              if (!showExplabsCard) loadQuota();
             }}
-            title="APInex GPT-6 Luna Quota & Usage Status (Click to inspect)"
+            title="Experimental Labs GPT-6 Luna (gpt-6-luna:free) Quota & 2-Key Status (Localhost Only)"
             className={`flex items-center gap-1 px-1.5 py-0.5 rounded transition-colors border cursor-pointer ${
-              showApinexCard
+              showExplabsCard
                 ? "bg-[#0c0d0e] border-purple-500 text-white"
                 : isExhausted
                 ? "bg-red-950/40 border-red-800 text-red-300 hover:bg-red-900/40"
@@ -330,7 +334,7 @@ const StatusBar: FC<StatusBarProps> = ({
           >
             <Zap size={11} className={isExhausted ? "text-red-400" : isWarning ? "text-amber-400" : "text-purple-400"} />
             <span className="font-mono text-[10px]">
-              APInex: {formatTokens(usedTokens)} / {formatTokens(dailyBudget)}
+              ExpLabs: {formatTokens(usedTokens)} / {formatTokens(dailyBudget)}
             </span>
             <span
               className={`w-1.5 h-1.5 rounded-full ${
@@ -340,15 +344,17 @@ const StatusBar: FC<StatusBarProps> = ({
           </button>
 
           {/* Compact Quota Modal Card */}
-          {showApinexCard && (
+          {showExplabsCard && (
             <div className="absolute bottom-full right-0 mb-1.5 w-72 bg-[#0c0d0e] border border-[#1e1f22] rounded-lg shadow-2xl p-3 text-xs z-50 animate-in fade-in zoom-in-95">
               {/* Header */}
               <div className="flex items-center justify-between pb-2 border-b border-[#1e1f22] mb-2.5">
                 <div className="flex items-center gap-1.5">
                   <Zap size={14} className="text-purple-400" />
                   <div>
-                    <div className="font-bold text-white text-[11px] leading-tight">APInex Quota Status</div>
-                    <div className="text-[10px] text-gray-400 font-mono">GPT-6 Luna (Default)</div>
+                    <div className="font-bold text-white text-[11px] leading-tight">Experimental Labs Quota</div>
+                    <div className="text-[10px] text-gray-400 font-mono">
+                      gpt-6-luna:free ({quotaData?.active_keys_count ?? 0} keys)
+                    </div>
                   </div>
                 </div>
                 <div className="flex items-center gap-1">
@@ -434,6 +440,7 @@ const StatusBar: FC<StatusBarProps> = ({
             </div>
           )}
         </div>
+        )}
 
         {/* CodeBrain AI Assistant Status (Replaces Developer label on far right) */}
         <button

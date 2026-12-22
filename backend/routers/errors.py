@@ -116,7 +116,7 @@ def generate_error_fix_endpoint(
     prov_used = getattr(report, "fix_provider", None) or res.get("provider_used")
     mod_used = report.fix_model or res.get("model_used")
     fix_attrib = getattr(report, "fix_attribution", None) or res.get("fix_attribution")
-    fallback_used = (prov_used != "apinex" and prov_used is not None)
+    fallback_used = (prov_used != "explabs" and prov_used is not None)
 
     return {
         "error_id": error_id,
@@ -352,7 +352,7 @@ def _serialize_report(r) -> dict:
         "fix_attempts": attempts,
         "provider_used": prov_used,
         "model_used": r.fix_model,
-        "fallback_used": (prov_used != "apinex" and prov_used is not None),
+        "fallback_used": (prov_used != "explabs" and prov_used is not None),
         "fix_error": r.fix_error,
         "branch_name": getattr(r, "branch_name", None),
         "pr_url": getattr(r, "pr_url", None),

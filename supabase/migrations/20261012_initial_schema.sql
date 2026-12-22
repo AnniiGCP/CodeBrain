@@ -165,8 +165,8 @@ CREATE TABLE IF NOT EXISTS conversation_messages (
 
 CREATE INDEX IF NOT EXISTS idx_conversation_messages_convo_id ON conversation_messages(conversation_id);
 
--- 9. APINEX DAILY USAGE QUOTA TABLE
-CREATE TABLE IF NOT EXISTS apinex_daily_usage (
+-- 9. EXPERIMENTAL LABS DAILY USAGE QUOTA TABLE
+CREATE TABLE IF NOT EXISTS explabs_daily_usage (
     id SERIAL PRIMARY KEY,
     date VARCHAR(16) UNIQUE NOT NULL,
     prompt_tokens INTEGER DEFAULT 0 NOT NULL,
@@ -178,7 +178,7 @@ CREATE TABLE IF NOT EXISTS apinex_daily_usage (
     updated_at TIMESTAMP WITH TIME ZONE DEFAULT NOW() NOT NULL
 );
 
-CREATE INDEX IF NOT EXISTS idx_apinex_daily_usage_date ON apinex_daily_usage(date);
+CREATE INDEX IF NOT EXISTS idx_explabs_daily_usage_date ON explabs_daily_usage(date);
 
 -- 10. REPO READMES TABLE
 CREATE TABLE IF NOT EXISTS repo_readmes (

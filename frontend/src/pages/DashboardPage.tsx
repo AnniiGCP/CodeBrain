@@ -547,6 +547,16 @@ export default function DashboardPage({ user, onLogout }: DashboardPageProps) {
     return { added, deleted };
   };
 
+  useEffect(() => {
+    const onErrorResolved = (ev: Event) => {
+      const detail = (ev as CustomEvent<{ id?: string; fix_status?: string }>).detail;
+      if (!detail?.id) return;
+      setErrors((prev) => prev.filter((e) => e.id !== detail.id));
+    };
+    window.addEventListener("codebrain-error-resolved", onErrorResolved);
+    return () => window.removeEventListener("codebrain-error-resolved", onErrorResolved);
+  }, []);
+
   const handleTriggerFix = async (err: ErrorReport) => {
     if (!activeRepo) return;
     const repoId = activeRepo.repo_id;
@@ -617,7 +627,7 @@ export default function DashboardPage({ user, onLogout }: DashboardPageProps) {
           {
             timestamp: new Date().toLocaleTimeString(),
             step: "Patch Generated",
-            detail: `${res.fix_attribution || "Fixed using APInex GPT-6 Luna"} (+${diffCounts.added} / -${diffCounts.deleted} lines in ${err.file_path})`,
+            detail: `${res.fix_attribution || "Fixed using CodeBrain AI"} (+${diffCounts.added} / -${diffCounts.deleted} lines in ${err.file_path})`,
             status: res.passed ? "done" : "error",
           },
           {
@@ -664,8 +674,8 @@ export default function DashboardPage({ user, onLogout }: DashboardPageProps) {
         file_path: err.file_path,
         language: err.language || "python",
         diff: res.suggested_fix || "",
-        model_used: res.model_used || "free/gpt-6-luna",
-        provider: res.provider_used || "apinex",
+        model_used: res.model_used || "glm-5-3",
+        provider: res.provider_used || "nvidia",
         fix_attribution: res.fix_attribution || undefined,
       });
     } catch (e: any) {
@@ -762,7 +772,15 @@ export default function DashboardPage({ user, onLogout }: DashboardPageProps) {
           passed: res.passed,
           error: res.error || undefined,
         });
-        if ((res as any).resolved || res.fix_status === "RESOLVED") {
+        const resolvedStatuses = new Set([
+          "RESOLVED",
+          "APPLIED_LOCAL",
+          "APPLIED",
+          "FIX_APPLIED",
+          "OPEN",
+          "MERGED",
+        ]);
+        if ((res as any).resolved || res.passed || resolvedStatuses.has(res.fix_status)) {
           setErrors((prev) => prev.filter((e) => e.id !== errorId));
         } else {
           setErrors((prev) =>

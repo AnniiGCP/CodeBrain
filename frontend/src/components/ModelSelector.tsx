@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useRef } from "react";
 import { ChevronDown, Sparkles, Check, Server, Cpu, Zap } from "lucide-react";
-import { fetchAiRegistry, fetchApinexQuota, saveApiKeys } from "../api";
-import type { AiModel, MasterAiRegistryResponse, ApinexQuotaResponse } from "../types";
+import { fetchAiRegistry, fetchExplabsQuota, saveApiKeys } from "../api";
+import type { AiModel, MasterAiRegistryResponse, ExplabsQuotaResponse } from "../types";
 
 export interface SelectedModelChoice {
   providerId: string;
@@ -119,12 +119,12 @@ export const ModelSelector: React.FC<ModelSelectorProps> = ({
         };
       }
     } catch {}
-    // Default is Auto (Task-Aware Smart Routing)
+    // Default is Experimental Labs GPT-6 Luna (gpt-6-luna:free)
     return {
-      providerId: "auto",
-      modelId: "auto",
-      displayName: "Auto",
-      badge: "SMART ROUTING",
+      providerId: "explabs",
+      modelId: "gpt-6-luna:free",
+      displayName: "GPT-6 Luna",
+      badge: "FREE • 1.5M/DAY",
     };
   });
 
@@ -175,7 +175,21 @@ export const ModelSelector: React.FC<ModelSelectorProps> = ({
             }
           } catch {}
 
-          // Fallback to primary default (GLM 5.3)
+          // Fallback to primary default (Experimental Labs gpt-6-luna:free, else GLM 5.3)
+          const explabsProv = data.providers["explabs"];
+          const explabsDefault = explabsProv?.models.find((m) => m.id === "gpt-6-luna:free") || explabsProv?.models[0];
+          if (explabsDefault) {
+            const fallbackChoice = {
+              providerId: "explabs",
+              modelId: explabsDefault.id,
+              displayName: explabsDefault.displayName || explabsDefault.name,
+              badge: explabsDefault.badge,
+            };
+            setCurrentChoice(fallbackChoice);
+            onChangeRef.current?.(fallbackChoice);
+            return;
+          }
+
           const nvidiaProv = data.providers["nvidia"];
           const defaultModel =
             nvidiaProv?.models.find((m) => m.id === "glm-5-3") ||
@@ -199,22 +213,24 @@ export const ModelSelector: React.FC<ModelSelectorProps> = ({
       });
   }, []);
 
-  const [liveApinexQuota, setLiveApinexQuota] = useState<ApinexQuotaResponse | null>(null);
+  const isLocalhost = true;
+  const [liveExplabsQuota, setLiveExplabsQuota] = useState<ExplabsQuotaResponse | null>(null);
 
   useEffect(() => {
-    fetchApinexQuota().then((q) => { if (q) setLiveApinexQuota(q); }).catch(() => {});
+    if (!isLocalhost) return;
+    fetchExplabsQuota().then((q) => { if (q) setLiveExplabsQuota(q); }).catch(() => {});
     const pollInterval = setInterval(() => {
-      fetchApinexQuota().then((q) => { if (q) setLiveApinexQuota(q); }).catch(() => {});
+      fetchExplabsQuota().then((q) => { if (q) setLiveExplabsQuota(q); }).catch(() => {});
     }, 4000);
     const onQuotaUpdate = () => {
-      fetchApinexQuota().then((q) => { if (q) setLiveApinexQuota(q); }).catch(() => {});
+      fetchExplabsQuota().then((q) => { if (q) setLiveExplabsQuota(q); }).catch(() => {});
     };
-    window.addEventListener("apinex-quota-updated", onQuotaUpdate);
+    window.addEventListener("explabs-quota-updated", onQuotaUpdate);
     return () => {
       clearInterval(pollInterval);
-      window.removeEventListener("apinex-quota-updated", onQuotaUpdate);
+      window.removeEventListener("explabs-quota-updated", onQuotaUpdate);
     };
-  }, []);
+  }, [isLocalhost]);
 
   useEffect(() => {
     const handleOutside = (e: MouseEvent) => {
@@ -263,7 +279,7 @@ export const ModelSelector: React.FC<ModelSelectorProps> = ({
     if (provId === "auto") return <Sparkles size={12} className="text-amber-400" />;
     if (provId === "nvidia") return <Cpu size={12} className="text-emerald-400" />;
     if (provId === "groq") return <Zap size={12} className="text-orange-400" />;
-    if (provId === "apinex") return <Sparkles size={12} className="text-violet-400" />;
+    if (provId === "explabs") return <Sparkles size={12} className="text-violet-400" />;
     return <Server size={12} className="text-cyan-400" />;
   };
 
@@ -342,8 +358,8 @@ export const ModelSelector: React.FC<ModelSelectorProps> = ({
 
   const nvidiaModels = registry?.providers["nvidia"]?.models || CURATED_NVIDIA_MODELS;
   const groqModels = registry?.providers["groq"]?.models || [];
-  const apinexModels = registry?.providers["apinex"]?.models || [];
-  const apinexQuota = liveApinexQuota ?? registry?.providers["apinex"]?.quota;
+  const explabsModels = isLocalhost ? (registry?.providers["explabs"]?.models || []) : [];
+  const explabsQuota = isLocalhost ? (liveExplabsQuota ?? registry?.providers["explabs"]?.quota) : null;
   const openaiCompatibleModels = registry?.providers["openai-compatible"]?.models || [];
   const anthropicCompatibleModels = registry?.providers["anthropic-compatible"]?.models || [];
 
@@ -443,36 +459,42 @@ export const ModelSelector: React.FC<ModelSelectorProps> = ({
             {/* 2. Groq (Secondary / Fallback) */}
             {renderProviderSection("groq", "Groq (Secondary / Fallback)", groqModels, "No active Groq models detected")}
 
-            {/* 3. APInex (GPT-6 Luna) */}
-            {renderProviderSection("apinex", "APInex", apinexModels, "APInex unconfigured (Add APINEX_API_KEY in .env)")}
-            {apinexQuota && (
+            {/* 3. Experimental Labs (GPT-6 Luna :free) */}
+            {isLocalhost &&
+              renderProviderSection(
+                "explabs",
+                "Experimental Labs",
+                explabsModels,
+                "Add EXPLABS_API_KEY_1 / EXPLABS_API_KEY_2 in environment"
+              )}
+            {isLocalhost && explabsQuota && (
               <div className="mx-2 my-1 px-2.5 py-1.5 rounded-md bg-[#191629] border border-violet-900/40 text-[11px] text-gray-300">
                 <div className="flex items-center justify-between font-mono">
-                  <span className="text-[10px] text-violet-300 font-sans font-medium">APInex active usage:</span>
+                  <span className="text-[10px] text-violet-300 font-sans font-medium">ExpLabs active usage:</span>
                   <span className="font-semibold text-white">
-                    {(apinexQuota.total_tokens ?? 0).toLocaleString()} / {apinexQuota.daily_limit.toLocaleString()} tokens
+                    {(explabsQuota.total_tokens ?? 0).toLocaleString()} / {explabsQuota.daily_limit.toLocaleString()} tokens
                   </span>
                 </div>
                 <div className="w-full bg-[#100e1c] h-1.5 rounded-full mt-1.5 overflow-hidden border border-violet-950">
                   <div
                     className={`h-full rounded-full transition-all duration-300 ${
-                      apinexQuota.is_exhausted
+                      explabsQuota.is_exhausted
                         ? "bg-red-500"
-                        : apinexQuota.warning
+                        : explabsQuota.warning
                         ? "bg-amber-400"
                         : "bg-violet-500"
                     }`}
-                    style={{ width: `${Math.min(100, apinexQuota.percent_used)}%` }}
+                    style={{ width: `${Math.min(100, explabsQuota.percent_used)}%` }}
                   />
                 </div>
                 <div className="flex items-center justify-between mt-1 text-[9px] text-gray-400">
-                  <span>{apinexQuota.remaining_tokens.toLocaleString()} tokens remaining ({apinexQuota.percent_used}%)</span>
-                  {apinexQuota.is_exhausted ? (
+                  <span>{explabsQuota.remaining_tokens.toLocaleString()} tokens remaining ({explabsQuota.percent_used}%)</span>
+                  {explabsQuota.is_exhausted ? (
                     <span className="text-red-400 font-bold uppercase">Budget Exhausted</span>
-                  ) : apinexQuota.warning ? (
+                  ) : explabsQuota.warning ? (
                     <span className="text-amber-400 font-medium">Warning: ≥80% limit</span>
                   ) : (
-                    <span className="text-emerald-400">Active</span>
+                    <span className="text-emerald-400">gpt-6-luna:free</span>
                   )}
                 </div>
               </div>

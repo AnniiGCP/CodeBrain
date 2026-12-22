@@ -31,7 +31,7 @@ import type {
   NvidiaModelsResponse,
   MasterAiRegistryResponse,
   ModelForTaskResponse,
-  ApinexQuotaResponse,
+  ExplabsQuotaResponse,
   TerminalSessionItem,
   GitStatusResponse,
   GitCommitRequest,
@@ -476,18 +476,18 @@ export async function fetchAiRegistry(): Promise<MasterAiRegistryResponse> {
   return res.json();
 }
 
-export async function fetchApinexQuota(): Promise<ApinexQuotaResponse> {
-  const res = await apiFetch(`${API_BASE}/ai/apinex/quota`);
+export async function fetchExplabsQuota(): Promise<ExplabsQuotaResponse> {
+  const res = await apiFetch(`${API_BASE}/ai/explabs/quota`);
   if (!res.ok) {
     const err = await res.json().catch(() => ({ detail: res.statusText }));
-    throw new Error(err.detail ?? "Failed to fetch APInex quota");
+    throw new Error(err.detail ?? "Failed to fetch Experimental Labs quota");
   }
   return res.json();
 }
 
 export function notifyQuotaUpdated() {
   if (typeof window !== "undefined") {
-    window.dispatchEvent(new Event("apinex-quota-updated"));
+    window.dispatchEvent(new Event("explabs-quota-updated"));
   }
 }
 

@@ -118,7 +118,7 @@ def _parse_and_store_symbols(db, repo_file, repo_id: str) -> list:
     # The stored path is relative to the repo root inside storage_dir
     # Try direct match, or scan for the actual root subfolder
     file_path = storage_dir / repo_file.path
-    if not file_path.exists():
+    if not file_path.exists() and storage_dir.exists():
         # The zip may have been extracted into a sub-folder
         for child in storage_dir.iterdir():
             if child.is_dir():
@@ -126,6 +126,14 @@ def _parse_and_store_symbols(db, repo_file, repo_id: str) -> list:
                 if candidate.exists():
                     file_path = candidate
                     break
+
+    if not file_path.exists() and getattr(repo_file, "content", None):
+        # Ephemeral disk recovery (e.g., Render restart): restore file from DB content
+        try:
+            file_path.parent.mkdir(parents=True, exist_ok=True)
+            file_path.write_text(repo_file.content, encoding="utf-8")
+        except Exception as exc:
+            logger.debug("Could not materialize file %s from DB: %s", repo_file.path, exc)
 
     if not file_path.exists():
         logger.debug("File not found on disk: %s", repo_file.path)
@@ -179,10 +187,17 @@ def embed_repo(repo_id: str, db) -> dict:
     if not files:
         raise ValueError("No files ingested for this repo yet. Run /repos/upload or /repos/github first.")
 
-    # Determine embedding dimension from model
-    from vectorstore.embedder import get_model, _get_dim
-    model = get_model()
-    dim = _get_dim(model)
+    # Determine embedding dimension safely without forcing heavy PyTorch load in 512 MB environments
+    from vectorstore.embedder import _is_low_memory_mode, get_model, _get_dim
+    if _is_low_memory_mode():
+        dim = 384
+    else:
+        try:
+            model = get_model()
+            dim = _get_dim(model)
+        except Exception as exc:
+            logger.warning("Could not load heavy embedding model (%s); defaulting to dim=384", exc)
+            dim = 384
 
     # Load or create index
     index = _load_faiss_index(repo_id) or _make_new_index(dim)

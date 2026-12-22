@@ -741,7 +741,7 @@ export interface AiProvider {
   };
 }
 
-export interface ApinexQuotaResponse {
+export interface ExplabsQuotaResponse {
   provider: string;
   model: string;
   date: string;
@@ -751,6 +751,8 @@ export interface ApinexQuotaResponse {
   request_count: number;
   is_estimated: boolean;
   daily_limit: number;
+  total_account_limit?: number;
+  active_keys_count?: number;
   remaining_tokens: number;
   percent_used: number;
   is_exhausted: boolean;

@@ -551,7 +551,7 @@ Requirements:
         {"role": "system", "content": "You are a DevOps engineer specializing in GitHub Actions. Output only valid YAML without fake test bypasses."},
         {"role": "user", "content": prompt},
     ]
-    res = router.complete(TaskType.DOCUMENTATION, messages, max_tokens=2200, temperature=0.1)
+    res = router.complete("DOCUMENTATION", messages, max_tokens=2200, temperature=0.1)
     content = res.get("content", "")
 
     candidate = None

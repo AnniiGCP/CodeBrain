@@ -349,9 +349,10 @@ def route_issue_fix(
     if custom_first:
         candidates.append(custom_first)
 
-    # 1. APInex (GPT-6 Luna)
-    apinex_model = os.environ.get("APINEX_MODEL_ID", "free/gpt-6-luna").strip() or "free/gpt-6-luna"
-    candidates.append(("apinex", apinex_model))
+    # 1. Experimental Labs (GPT-6 Luna :free ONLY — localhost / non-production only)
+    raw_explabs = os.environ.get("EXPLABS_MODEL_ID", "gpt-6-luna:free").strip()
+    explabs_model = raw_explabs if raw_explabs.endswith(":free") else "gpt-6-luna:free"
+    candidates.append(("explabs", explabs_model))
 
     # 2. NVIDIA (Configured primary fallback)
     nvidia_model = os.environ.get("AI_CODE_MODEL", "glm-5-3").strip() or "glm-5-3"
@@ -368,10 +369,11 @@ def route_issue_fix(
         t0 = time.time()
 
         # ── Pre-flight eligibility and configuration check ────────────────────
-        if prov_name == "apinex":
-            enabled_str = os.environ.get("APINEX_ENABLED", "true").lower().strip()
-            key = os.environ.get("APINEX_API_KEY", "").strip()
-            if enabled_str not in ("true", "1", "yes") or not key or key.startswith("your_"):
+        if prov_name == "explabs":
+            from ai.quota_manager import _get_configured_keys
+            enabled_str = os.environ.get("EXPLABS_ENABLED", "true").lower().strip()
+            keys = _get_configured_keys()
+            if enabled_str not in ("true", "1", "yes") or not keys:
                 attempts.append(
                     IssueFixAttempt(
                         attempt=attempt_counter,
@@ -379,10 +381,10 @@ def route_issue_fix(
                         model=model_name,
                         status="skipped",
                         failure_category="UNCONFIGURED",
-                        error="APInex API key is not configured in the environment.",
+                        error="Experimental Labs API key is not configured in the environment.",
                     )
                 )
-                logger.info("[ISSUE_FIX] APInex unconfigured; skipping to NVIDIA.")
+                logger.info("[ISSUE_FIX] Experimental Labs unconfigured; skipping to NVIDIA.")
                 continue
 
             # Check daily quota
@@ -395,10 +397,10 @@ def route_issue_fix(
                         model=model_name,
                         status="skipped",
                         failure_category="QUOTA_EXHAUSTED",
-                        error=q_reason or "APInex daily token limit exhausted (315,000 tokens reached).",
+                        error=q_reason or "Experimental Labs daily token limit exhausted (1,500,000 tokens reached).",
                     )
                 )
-                logger.warning("[ISSUE_FIX] APInex daily budget exhausted; skipping to NVIDIA.")
+                logger.warning("[ISSUE_FIX] Experimental Labs daily budget exhausted; skipping to NVIDIA.")
                 continue
 
         elif prov_name == "nvidia":
@@ -504,13 +506,13 @@ def route_issue_fix(
             )
 
             # Determine attribution label
-            fallback_used = (prov_name != "apinex")
-            if prov_name == "apinex":
-                attribution = f"Fixed using APInex {clean_display_name(model_name)}"
+            fallback_used = (prov_name != "explabs")
+            if prov_name == "explabs":
+                attribution = f"Fixed using Experimental Labs {clean_display_name(model_name)}"
             elif prov_name == "nvidia":
-                attribution = f"APInex unavailable — fixed using NVIDIA"
+                attribution = f"Experimental Labs unavailable — fixed using NVIDIA"
             elif prov_name == "groq":
-                attribution = f"APInex and NVIDIA failed — fixed using Groq"
+                attribution = f"Experimental Labs and NVIDIA failed — fixed using Groq"
             else:
                 attribution = f"Fixed using {clean_display_name(model_name)} ({prov_name.upper()})"
 

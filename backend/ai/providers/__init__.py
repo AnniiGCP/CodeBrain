@@ -7,7 +7,7 @@ from ai.providers.nvidia_provider import NvidiaProvider
 from ai.providers.openrouter_provider import OpenRouterProvider
 from ai.providers.custom_provider import CustomProvider
 from ai.providers.anthropic_provider import AnthropicProvider
-from ai.providers.apinex_provider import ApinexProvider
+from ai.providers.explabs_provider import ExplabsProvider
 
 __all__ = [
     "AIProvider",
@@ -16,5 +16,5 @@ __all__ = [
     "OpenRouterProvider",
     "CustomProvider",
     "AnthropicProvider",
-    "ApinexProvider",
+    "ExplabsProvider",
 ]

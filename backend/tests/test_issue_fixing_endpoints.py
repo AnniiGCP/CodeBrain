@@ -108,20 +108,20 @@ def repo_context():
     }
 
 
-def test_symbol_fix_endpoint_uses_apinex_first(repo_context):
-    """POST /symbols/{id}/fix must use APInex first and return attribution."""
+def test_symbol_fix_endpoint_uses_explabs_first(repo_context):
+    """POST /symbols/{id}/fix must use Experimental Labs first and return attribution."""
     headers = repo_context["headers"]
     sym_id = repo_context["symbol_id"]
 
     with patch("ai.issue_fix_router.route_issue_fix") as mock_route:
         mock_route.return_value = MagicMock(
             diff=SAMPLE_VALID_DIFF,
-            provider="apinex",
-            model="free/gpt-6-luna",
+            provider="explabs",
+            model="gpt-6-luna:free",
             model_display_name="GPT-6 Luna",
             fallback_used=False,
-            fix_attribution="Fixed using APInex GPT-6 Luna",
-            attempts=[{"provider": "apinex", "status": "success"}],
+            fix_attribution="Fixed using Experimental Labs GPT-6 Luna",
+            attempts=[{"provider": "explabs", "status": "success"}],
         )
 
         resp = client.post(
@@ -132,9 +132,9 @@ def test_symbol_fix_endpoint_uses_apinex_first(repo_context):
 
         assert resp.status_code == 200
         data = resp.json()
-        assert data["provider"] == "apinex"
-        assert data["model_used"] == "free/gpt-6-luna"
-        assert data["fix_attribution"] == "Fixed using APInex GPT-6 Luna"
+        assert data["provider"] == "explabs"
+        assert data["model_used"] == "gpt-6-luna:free"
+        assert data["fix_attribution"] == "Fixed using Experimental Labs GPT-6 Luna"
         assert data["fallback_used"] is False
         mock_route.assert_called_once()
 
@@ -148,12 +148,12 @@ def test_generate_error_fix_endpoint_uses_central_router(repo_context):
     with patch("ai.issue_fix_router.route_issue_fix") as mock_route:
         mock_route.return_value = MagicMock(
             diff=SAMPLE_VALID_DIFF,
-            provider="apinex",
-            model="free/gpt-6-luna",
+            provider="explabs",
+            model="gpt-6-luna:free",
             model_display_name="GPT-6 Luna",
             fallback_used=False,
-            fix_attribution="Fixed using APInex GPT-6 Luna",
-            attempts=[{"provider": "apinex", "status": "success"}],
+            fix_attribution="Fixed using Experimental Labs GPT-6 Luna",
+            attempts=[{"provider": "explabs", "status": "success"}],
         )
 
         resp = client.post(
@@ -163,9 +163,9 @@ def test_generate_error_fix_endpoint_uses_central_router(repo_context):
 
         assert resp.status_code == 200
         data = resp.json()
-        assert data["provider_used"] == "apinex"
-        assert data["model_used"] == "free/gpt-6-luna"
-        assert data["fix_attribution"] == "Fixed using APInex GPT-6 Luna"
+        assert data["provider_used"] == "explabs"
+        assert data["model_used"] == "gpt-6-luna:free"
+        assert data["fix_attribution"] == "Fixed using Experimental Labs GPT-6 Luna"
         assert data["fallback_used"] is False
         assert len(data["attempts"]) >= 1
 
@@ -179,9 +179,9 @@ def test_error_listing_includes_provider_attribution(repo_context):
     with SessionLocal() as db:
         err = db.query(ErrorReport).filter(ErrorReport.id == error_id).first()
         err.suggested_fix = SAMPLE_VALID_DIFF
-        err.fix_provider = "apinex"
-        err.fix_model = "free/gpt-6-luna"
-        err.fix_attribution = "Fixed using APInex GPT-6 Luna"
+        err.fix_provider = "explabs"
+        err.fix_model = "gpt-6-luna:free"
+        err.fix_attribution = "Fixed using Experimental Labs GPT-6 Luna"
         err.fix_status = "READY"
         db.commit()
 
@@ -190,6 +190,6 @@ def test_error_listing_includes_provider_attribution(repo_context):
     data = resp.json()
     assert len(data["errors"]) >= 1
     target = next(e for e in data["errors"] if e["id"] == error_id)
-    assert target["fix_provider"] == "apinex"
-    assert target["fix_attribution"] == "Fixed using APInex GPT-6 Luna"
-    assert target["fix_model"] == "free/gpt-6-luna"
+    assert target["fix_provider"] == "explabs"
+    assert target["fix_attribution"] == "Fixed using Experimental Labs GPT-6 Luna"
+    assert target["fix_model"] == "gpt-6-luna:free"

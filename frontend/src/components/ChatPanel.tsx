@@ -23,13 +23,13 @@ import type {
   TranscribeResponse,
   FixTask,
   ConversationItem,
-  ApinexQuotaResponse,
+  ExplabsQuotaResponse,
 } from "../types";
 import ErrorSuggestionCard from "./ErrorSuggestionCard";
 import {
   streamAsk,
   fetchAiRegistry,
-  fetchApinexQuota,
+  fetchExplabsQuota,
   fetchApiKeyStatus,
   saveApiKeys,
   fetchConversations,
@@ -79,20 +79,20 @@ const AUTO_MODEL_OPTION: ChatModelOption = {
   status: "available",
 };
 
-const DEFAULT_MODELS: ChatModelOption[] = [
-  AUTO_MODEL_OPTION,
-  {
-    id: "gemini-3.8-flash",
-    displayName: "Gemini 3.8 Flash Medium",
-    name: "Gemini 3.8 Flash Medium",
-    providerId: "nvidia",
-    providerDisplayName: "NVIDIA",
-    provider: "nvidia",
-    providerLabel: "NVIDIA",
-    badge: "RECOMMENDED",
-    capabilities: ["chat", "code", "reasoning"],
-    status: "available",
-  },
+const LOCAL_EXPLABS_MODEL: ChatModelOption = {
+  id: "gpt-6-luna:free",
+  displayName: "GPT-6 Luna",
+  name: "GPT-6 Luna",
+  providerId: "explabs",
+  providerDisplayName: "Experimental Labs",
+  provider: "explabs",
+  providerLabel: "Experimental Labs",
+  badge: "FREE • 1.5M/DAY",
+  capabilities: ["chat", "code", "reasoning"],
+  status: "available",
+};
+
+const BASE_DEFAULT_MODELS: ChatModelOption[] = [
   {
     id: "glm-5-3",
     displayName: "GLM 5.3",
@@ -125,14 +125,38 @@ const DEFAULT_MODELS: ChatModelOption[] = [
     providerDisplayName: "NVIDIA",
     provider: "nvidia",
     providerLabel: "NVIDIA",
-    badge: "CODING / REASONING",
+    badge: "REASONING / CODING",
     capabilities: ["chat", "code", "reasoning"],
     status: "available",
   },
   {
-    id: "llama-3.3-70b-versatile",
-    displayName: "Llama 3.3 70B",
-    name: "Llama 3.3 70B",
+    id: "nemotron-3-ultra-550b-a55b",
+    displayName: "Nemotron 3 Ultra",
+    name: "Nemotron 3 Ultra",
+    providerId: "nvidia",
+    providerDisplayName: "NVIDIA",
+    provider: "nvidia",
+    providerLabel: "NVIDIA",
+    badge: "LONG CONTEXT / CODING",
+    capabilities: ["chat", "reasoning", "long_context"],
+    status: "available",
+  },
+  {
+    id: "meta/llama-3.2-11b-vision-instruct",
+    displayName: "Llama 3.2 11B Vision",
+    name: "Llama 3.2 11B Vision",
+    providerId: "nvidia",
+    providerDisplayName: "NVIDIA",
+    provider: "nvidia",
+    providerLabel: "NVIDIA",
+    badge: "VISION",
+    capabilities: ["chat", "vision"],
+    status: "available",
+  },
+  {
+    id: "openai/gpt-oss-120b",
+    displayName: "GPT OSS 120B",
+    name: "GPT OSS 120B",
     providerId: "groq",
     providerDisplayName: "Groq",
     provider: "groq",
@@ -141,19 +165,9 @@ const DEFAULT_MODELS: ChatModelOption[] = [
     capabilities: ["chat", "code"],
     status: "available",
   },
-  {
-    id: "free/gpt-6-luna",
-    displayName: "GPT-6 Luna",
-    name: "GPT-6 Luna",
-    providerId: "apinex",
-    providerDisplayName: "APInex",
-    provider: "apinex",
-    providerLabel: "APInex",
-    badge: "DAILY QUOTA: 315K",
-    capabilities: ["chat", "code", "reasoning"],
-    status: "available",
-  },
 ];
+
+const DEFAULT_MODELS: ChatModelOption[] = [...BASE_DEFAULT_MODELS, LOCAL_EXPLABS_MODEL];
 
 function getWelcomeMessageContent(repoName?: string): string {
   if (repoName && repoName.trim()) {
@@ -220,7 +234,7 @@ export default function ChatPanel({
   const [voiceHint, setVoiceHint] = useState<string | null>(null);
   const [availableModels, setAvailableModels] = useState<ChatModelOption[]>(DEFAULT_MODELS);
   const [selectedModel, setSelectedModel] = useState<ChatModelOption>(() => {
-    const lunaModel = DEFAULT_MODELS.find((m) => m.id === "free/gpt-6-luna") || DEFAULT_MODELS[0];
+    const defaultLocalLuna = DEFAULT_MODELS.find((m) => m.id === "gpt-6-luna:free") || DEFAULT_MODELS[0];
     try {
       const savedProv = localStorage.getItem("codebrain_selected_ai_provider");
       const savedModel = localStorage.getItem("codebrain_selected_ai_model");
@@ -234,19 +248,21 @@ export default function ChatPanel({
         if (found) return found;
       }
     } catch {}
-    return lunaModel;
+    return defaultLocalLuna;
   });
   const [isModelMenuOpen, setIsModelMenuOpen] = useState(false);
   const [isMoreMenuOpen, setIsMoreMenuOpen] = useState(false);
-  const [apinexQuota, setApinexQuota] = useState<ApinexQuotaResponse | null>(null);
+  const isLocalhost = true;
+  const [explabsQuota, setExplabsQuota] = useState<ExplabsQuotaResponse | null>(null);
 
-  const refreshApinexQuota = useCallback(() => {
-    fetchApinexQuota()
+  const refreshExplabsQuota = useCallback(() => {
+    if (!isLocalhost) return;
+    fetchExplabsQuota()
       .then((q) => {
-        if (q) setApinexQuota(q);
+        if (q) setExplabsQuota(q);
       })
       .catch(() => {});
-  }, []);
+  }, [isLocalhost]);
 
   // Conversation history
   const [conversations, setConversations] = useState<ConversationItem[]>([]);
@@ -448,10 +464,14 @@ export default function ChatPanel({
   };
 
   useEffect(() => {
-    refreshApinexQuota();
-    const pollTimer = setInterval(refreshApinexQuota, 4000);
-    const onQuotaUpdate = () => refreshApinexQuota();
-    window.addEventListener("apinex-quota-updated", onQuotaUpdate);
+    if (isLocalhost) {
+      refreshExplabsQuota();
+    }
+    const pollTimer = isLocalhost ? setInterval(refreshExplabsQuota, 4000) : null;
+    const onQuotaUpdate = () => refreshExplabsQuota();
+    if (isLocalhost) {
+      window.addEventListener("explabs-quota-updated", onQuotaUpdate);
+    }
 
     fetchAiRegistry()
       .then((res) => {
@@ -459,7 +479,9 @@ export default function ChatPanel({
           const loadedModels: ChatModelOption[] = [];
           const seen = new Set<string>();
 
-          const providerOrder = ["nvidia", "groq", "apinex", "openai-compatible", "anthropic-compatible"];
+          const providerOrder = isLocalhost
+            ? ["nvidia", "groq", "explabs", "openai-compatible", "anthropic-compatible"]
+            : ["nvidia", "groq", "openai-compatible", "anthropic-compatible"];
           const sortedProviderKeys = Object.keys(res.providers).sort((a, b) => {
             const idxA = providerOrder.indexOf(a);
             const idxB = providerOrder.indexOf(b);
@@ -571,8 +593,8 @@ export default function ChatPanel({
       .catch(() => {});
 
     return () => {
-      clearInterval(pollTimer);
-      window.removeEventListener("apinex-quota-updated", onQuotaUpdate);
+      if (pollTimer) clearInterval(pollTimer);
+      window.removeEventListener("explabs-quota-updated", onQuotaUpdate);
     };
   }, []);
 
@@ -827,7 +849,7 @@ export default function ChatPanel({
               if (currentReqId !== activeRequestIdRef.current) return;
               if (
                 s &&
-                (s.includes("APInex GPT-6 Luna has reached its daily token limit") ||
+                (s.includes("Experimental Labs GPT-6 Luna has reached its daily token limit") ||
                   s.includes("switched to another available AI model"))
               ) {
                 setMessages((prev) =>
@@ -850,7 +872,7 @@ export default function ChatPanel({
                 cancelAnimationFrame(rafId);
                 rafId = null;
               }
-              refreshApinexQuota();
+              refreshExplabsQuota();
               accumulatedAnswer = pendingAnswer;
               setMessages((prev) =>
                 prev.map((m) =>
@@ -1606,35 +1628,35 @@ export default function ChatPanel({
                     Select AI Model
                   </div>
 
-                  {/* APInex Persistent Quota Summary */}
-                  {apinexQuota && apinexQuota.configured && (
+                  {/* Experimental Labs Persistent Quota Summary (Localhost Only) */}
+                  {isLocalhost && explabsQuota && explabsQuota.configured && (
                     <div className="mx-1 my-1 p-2 rounded-lg bg-[#0c0d0e] border border-violet-900/40 text-gray-300">
                       <div className="flex items-center justify-between text-[11px] mb-1">
-                        <span className="text-violet-300 font-medium">APInex daily usage:</span>
+                        <span className="text-violet-300 font-medium">ExpLabs daily usage:</span>
                         <span className="font-mono text-white font-semibold">
-                          {apinexQuota.total_tokens.toLocaleString()} / {apinexQuota.daily_limit.toLocaleString()} tokens
+                          {explabsQuota.total_tokens.toLocaleString()} / {explabsQuota.daily_limit.toLocaleString()} tokens
                         </span>
                       </div>
                       <div className="w-full bg-[#0c0d0e] h-1.5 rounded-full overflow-hidden border border-violet-950">
                         <div
                           className={`h-full rounded-full transition-all duration-300 ${
-                            apinexQuota.is_exhausted
+                            explabsQuota.is_exhausted
                               ? "bg-red-500"
-                              : apinexQuota.warning
+                              : explabsQuota.warning
                               ? "bg-amber-400"
                               : "bg-violet-500"
                           }`}
-                          style={{ width: `${Math.min(100, apinexQuota.percent_used)}%` }}
+                          style={{ width: `${Math.min(100, explabsQuota.percent_used)}%` }}
                         />
                       </div>
                       <div className="flex items-center justify-between text-[9px] text-gray-400 mt-1">
-                        <span>{apinexQuota.remaining_tokens.toLocaleString()} tokens remaining ({apinexQuota.percent_used}%)</span>
-                        {apinexQuota.is_exhausted ? (
+                        <span>{explabsQuota.remaining_tokens.toLocaleString()} tokens remaining ({explabsQuota.percent_used}%)</span>
+                        {explabsQuota.is_exhausted ? (
                           <span className="text-red-400 font-bold uppercase">Budget Exhausted</span>
-                        ) : apinexQuota.warning ? (
+                        ) : explabsQuota.warning ? (
                           <span className="text-amber-400 font-medium">≥80% Warning</span>
                         ) : (
-                          <span className="text-emerald-400">Active</span>
+                          <span className="text-emerald-400">gpt-6-luna:free</span>
                         )}
                       </div>
                     </div>

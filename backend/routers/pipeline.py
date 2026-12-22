@@ -130,23 +130,27 @@ def run_pipeline(repo_id: str) -> None:
 
         logger.info("Pipeline DONE for repo %s (errors detected: %d, fixes remain manual)", repo_id, error_report.get("total_issues", 0))
 
-        # ── Step 5: Automatically generate documentation suite for the repository
-        try:
-            def _bg_generate():
-                from database import SessionLocal
-                from docgen.master_doc_gen import generate_full_project_documentation
-                bg_db = SessionLocal()
-                try:
-                    generate_full_project_documentation(repo_id, bg_db)
-                    logger.info("Auto-generated documentation suite for repo %s on pipeline completion", repo_id)
-                except Exception as doc_exc:
-                    logger.warning("Background auto-docgen failed for repo %s: %s", repo_id, doc_exc)
-                finally:
-                    bg_db.close()
+        # ── Step 5: Automatically generate documentation suite (skip in low-memory 512MB Render mode)
+        from vectorstore.embedder import _is_low_memory_mode
+        if not _is_low_memory_mode():
+            try:
+                def _bg_generate():
+                    from database import SessionLocal
+                    from docgen.master_doc_gen import generate_full_project_documentation
+                    bg_db = SessionLocal()
+                    try:
+                        generate_full_project_documentation(repo_id, bg_db)
+                        logger.info("Auto-generated documentation suite for repo %s on pipeline completion", repo_id)
+                    except Exception as doc_exc:
+                        logger.warning("Background auto-docgen failed for repo %s: %s", repo_id, doc_exc)
+                    finally:
+                        bg_db.close()
 
-            threading.Thread(target=_bg_generate, daemon=True, name=f"autodoc-{repo_id}").start()
-        except Exception as exc:
-            logger.warning("Could not spawn background doc generation for %s: %s", repo_id, exc)
+                threading.Thread(target=_bg_generate, daemon=True, name=f"autodoc-{repo_id}").start()
+            except Exception as exc:
+                logger.warning("Could not spawn background doc generation for %s: %s", repo_id, exc)
+        else:
+            logger.info("Low-memory mode active: skipping automatic background docgen for %s (on-demand via Docs tab).", repo_id)
 
     except Exception as exc:
         logger.exception("Unhandled pipeline error for %s", repo_id)

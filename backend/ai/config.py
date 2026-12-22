@@ -21,7 +21,7 @@ from typing import Any, Dict, List, Literal, Optional
 
 logger = logging.getLogger(__name__)
 
-ProviderType = Literal["groq", "nvidia", "custom", "openai-compatible", "anthropic-compatible", "apinex"]
+ProviderType = Literal["groq", "nvidia", "custom", "openai-compatible", "anthropic-compatible", "explabs"]
 TaskType = Literal[
     "chat",
     "code",
@@ -424,24 +424,26 @@ def get_model_for_task(
     fb_prov, fb_model = spec["fallback"]
     reason = spec["reason"]
 
-    # 0. Primary Provider Policy (APInex -> NVIDIA -> Groq)
-    # Configurable via AI_PRIMARY_PROVIDER env var ('apinex', 'nvidia', 'groq').
-    # Defaults to 'apinex' when APInex is configured with an API key and enabled.
+    # 0. Primary Provider Policy (Experimental Labs -> NVIDIA -> Groq)
+    # Configurable via AI_PRIMARY_PROVIDER env var ('explabs', 'nvidia', 'groq').
+    # Defaults to 'explabs' when configured with at least one API key and enabled.
     def_prov = os.environ.get("AI_PRIMARY_PROVIDER", "").strip().lower()
     if not def_prov:
         from ai.quota_manager import get_usage
         if get_usage().get("configured"):
-            def_prov = "apinex"
+            def_prov = "explabs"
         else:
             def_prov = "nvidia"
 
-    if def_prov == "apinex":
-        apinex_model = os.environ.get("APINEX_MODEL_ID", "free/gpt-6-luna")
+    if def_prov == "explabs":
+        raw_m = os.environ.get("EXPLABS_MODEL_ID", "gpt-6-luna:free").strip()
+        explabs_model = raw_m if raw_m.endswith(":free") else "gpt-6-luna:free"
         orig_primary_prov, orig_primary_model = primary_prov, primary_model
-        primary_prov = "apinex"
-        primary_model = apinex_model
-        alt_prov, alt_model = orig_primary_prov, orig_primary_model
-        reason = f"Primary provider APInex ({primary_model}) allocated for {norm_task}; fallback to NVIDIA then Groq."
+        primary_prov = "explabs"
+        primary_model = explabs_model
+        alt_prov = "nvidia"
+        alt_model = os.environ.get("AI_CODE_MODEL", "nemotron-3-ultra-550b-a55b").strip() or orig_primary_model
+        reason = f"Primary provider Experimental Labs ({primary_model}) allocated for {norm_task}; fallback to NVIDIA ({alt_model}) then Groq."
 
     # 1. Vision modality override
     if requires_vision:
@@ -499,37 +501,37 @@ def get_model_for_task(
             # Check vision capability compatibility
             if requires_vision and u_model and u_model not in ("deepseek-v4.1-flash", "meta/llama-3.2-11b-vision-instruct"):
                 reason = f"User selected '{u_model}' which lacks vision support; routed to DeepSeek V4.1 Flash for image analysis."
-            elif u_prov == "apinex":
-                # Check quota status and health for APInex
+            elif u_prov == "explabs":
+                # Check quota status and health for Experimental Labs
                 from ai.quota_manager import check_quota
                 can_proceed, q_reason, _ = check_quota(estimated_tokens=500)
-                a_health = get_model_health("apinex", u_model or "free/gpt-6-luna")
+                a_health = get_model_health("explabs", "gpt-6-luna:free")
                 if not can_proceed:
-                    logger.info("[ROUTER] APInex hard limit enforced and daily quota exhausted. Falling back to NVIDIA / Groq.")
+                    logger.info("[ROUTER] Experimental Labs hard limit enforced and daily quota exhausted. Falling back to NVIDIA / Groq.")
                     primary_prov, primary_model = spec["primary"]
                     alt_prov, alt_model = spec["alternate"]
                     fb_prov, fb_model = spec["fallback"]
-                    reason = "APInex GPT-6 Luna has reached its daily token limit. CodeBrain has switched to NVIDIA."
+                    reason = "Experimental Labs GPT-6 Luna has reached its daily token limit. CodeBrain has switched to NVIDIA."
                 elif a_health in ("RATE_LIMITED", "UNAVAILABLE", "DEGRADED"):
-                    logger.info("[ROUTER] APInex stopped working (%s). Promoting NVIDIA primary and Groq fallback.", a_health)
+                    logger.info("[ROUTER] Experimental Labs stopped working (%s). Promoting NVIDIA primary and Groq fallback.", a_health)
                     primary_prov, primary_model = spec["primary"]
                     alt_prov, alt_model = spec["alternate"]
                     fb_prov, fb_model = spec["fallback"]
-                    reason = f"APInex stopped responding ({a_health}). CodeBrain has switched to NVIDIA."
+                    reason = f"Experimental Labs stopped responding ({a_health}). CodeBrain has switched to NVIDIA."
                 else:
                     orig_primary_prov, orig_primary_model = spec["primary"]
-                    primary_prov = "apinex"
-                    primary_model = u_model or "free/gpt-6-luna"
+                    primary_prov = "explabs"
+                    primary_model = "gpt-6-luna:free"
                     alt_prov, alt_model = orig_primary_prov, orig_primary_model
                     fb_prov, fb_model = spec["fallback"]
-                    reason = f"APInex primary ({primary_model}) selected."
+                    reason = f"Experimental Labs primary ({primary_model}) selected."
             elif u_prov in ("openai-compatible", "anthropic-compatible", "custom"):
                 # USER-PROVIDED ENDPOINT RULE:
                 # User endpoints take absolute precedence across all tasks (chat, code fixing, docs)
                 primary_prov = u_prov
                 primary_model = u_model or ("custom-model" if u_prov != "anthropic-compatible" else "claude-3-5-sonnet")
                 # Fallback to developer defaults if user endpoint fails
-                alt_prov, alt_model = "apinex", os.environ.get("APINEX_MODEL_ID", "free/gpt-6-luna")
+                alt_prov, alt_model = ("explabs", "gpt-6-luna:free")
                 fb_prov, fb_model = spec["primary"]
                 reason = f"User-provided custom endpoint {clean_display_name(primary_model)} ({u_prov.upper()}) active as primary model across all sources."
             else:
@@ -681,7 +683,7 @@ def get_routing_table() -> dict[str, TaskRoute]:
     }
 
     # If user selected an explicit preferred provider
-    if pref_provider in ("nvidia", "groq", "apinex", "openai-compatible", "anthropic-compatible", "custom"):
+    if pref_provider in ("nvidia", "groq", "explabs", "openai-compatible", "anthropic-compatible", "custom"):
         chosen_p: ProviderType = "openai-compatible" if pref_provider == "custom" else pref_provider  # type: ignore
         for task in ("chat", "code", "debug", "simple", "hard_reasoning", "large_repo", "document", "vision"):
             target_model = pref_model
@@ -690,8 +692,8 @@ def get_routing_table() -> dict[str, TaskRoute]:
                     target_model = nvidia_chat_model
                 elif chosen_p == "groq":
                     target_model = groq_primary_chat
-                elif chosen_p == "apinex":
-                    target_model = os.environ.get("APINEX_MODEL_ID", "free/gpt-6-luna")
+                elif chosen_p == "explabs":
+                    target_model = "gpt-6-luna:free"
                 elif chosen_p == "openai-compatible":
                     target_model = os.environ.get("CUSTOM_AI_MODEL", "default")
                 elif chosen_p == "anthropic-compatible":

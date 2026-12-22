@@ -89,11 +89,11 @@ def test_master_ai_registry_endpoint():
 
 def test_nvidia_upstream_resolution():
     provider = NvidiaProvider()
-    assert provider._resolve_model("glm-5-3") == "z-ai/glm-5.3"
-    assert provider._resolve_model("glm-5-3-flash") == "z-ai/glm-5.3-flash"
-    assert provider._resolve_model("deepseek-v4.1-flash") == "deepseek-ai/deepseek-v4.1-flash"
+    assert provider._resolve_model("glm-5-3") == "nvidia/nemotron-3-ultra-550b-a55b"
+    assert provider._resolve_model("glm-5-3-flash") == "nvidia/nemotron-3.5-lightning-30b-a3b"
+    assert provider._resolve_model("deepseek-v4.1-flash") == "nvidia/nemotron-3.5-lightning-30b-a3b"
     assert provider._resolve_model("nemotron-3-ultra-550b-a55b") == "nvidia/nemotron-3-ultra-550b-a55b"
-    assert provider._resolve_model("meta/llama-3.2-11b-vision-instruct") == "meta/llama-3.2-11b-vision-instruct"
+    assert provider._resolve_model("meta/llama-3.2-11b-vision-instruct") == "nvidia/nemotron-3.5-super-vl-120b-a12b"
 
 
 def test_model_normalization_layer():

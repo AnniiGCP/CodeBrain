@@ -342,10 +342,10 @@ export const AuthenticWorkspaceShowcase: FC = () => {
             </div>
 
             <div className="flex items-center justify-between pt-0.5">
-              {/* Default Model: GPT-6 Luna */}
+              {/* Default Model: GLM 5.3 */}
               <div className="flex items-center gap-1.5 px-2 py-1 rounded-md bg-[#202124] border border-[#2a2b2e] text-[10px] font-mono text-purple-300">
                 <span>+</span>
-                <span>GPT-6 Luna</span>
+                <span>GLM 5.3</span>
                 <ChevronDown size={10} className="text-[#71717a]" />
               </div>
 
@@ -378,7 +378,7 @@ export const AuthenticWorkspaceShowcase: FC = () => {
           <span>Spaces: 2</span>
           <span>UTF-8</span>
           <span>HTML</span>
-          <span className="text-purple-300 font-bold">APINex: 0.0k / 315.0k</span>
+          <span className="text-purple-300 font-bold">NVIDIA: GLM 5.3</span>
           <span className="text-emerald-400 font-semibold">● CodeBrain AI: Ready</span>
         </div>
       </div>

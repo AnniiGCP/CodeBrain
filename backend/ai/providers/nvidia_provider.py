@@ -109,7 +109,8 @@ class NvidiaProvider(AIProvider):
 
         try:
             data = resp.json()
-            return data["choices"][0]["message"]["content"]
+            msg = data["choices"][0]["message"]
+            return msg.get("content") or msg.get("reasoning_content") or ""
         except Exception as exc:
             raise ProviderInvalidResponse(f"NVIDIA invalid JSON response on {model}: {exc}", provider="nvidia") from exc
 

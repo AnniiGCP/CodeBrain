@@ -13,6 +13,14 @@ services:
         value: 3.11.9
       - key: ENVIRONMENT
         value: production
+      - key: LOW_MEMORY_MODE
+        value: "true"
+      - key: OMP_NUM_THREADS
+        value: "1"
+      - key: MKL_NUM_THREADS
+        value: "1"
+      - key: TOKENIZERS_PARALLELISM
+        value: "false"
       - key: ALLOW_DEV_LOGIN
         value: "false"
       - key: SECURE_COOKIES
@@ -33,8 +41,22 @@ services:
         sync: false
       - key: ANTHROPIC_API_KEY
         sync: false
-      - key: APINEX_API_KEY
+      - key: EXPLABS_API_KEY_1
         sync: false
+      - key: EXPLABS_API_KEY_2
+        sync: false
+      - key: EXPLABS_BASE_URL
+        value: https://api.experientiallabs.ai/v1
+      - key: EXPLABS_MODEL_ID
+        value: gpt-6-luna:free
+      - key: EXPLABS_DAILY_TOKEN_LIMIT
+        value: "1500000"
+      - key: EXPLABS_ENABLED
+        value: "true"
+      - key: AI_PRIMARY_PROVIDER
+        value: explabs
+      - key: AI_CODE_MODEL
+        value: nemotron-3-ultra-550b-a55b
       - key: GITHUB_TOKEN
         sync: false
       - key: GITHUB_OAUTH_CLIENT_ID

@@ -46,7 +46,15 @@ const BottomPanel: FC<BottomPanelProps> = ({
 }) => {
   // ── Problems Tab State ───────────────────────────────────────────────────────
   const [severityFilter, setSeverityFilter] = useState<string>("all");
-  const activeErrors = errors.filter((e) => e.fix_status !== "RESOLVED");
+  const resolvedOrAppliedStatuses = new Set([
+    "RESOLVED",
+    "APPLIED_LOCAL",
+    "APPLIED",
+    "FIX_APPLIED",
+    "OPEN",
+    "MERGED",
+  ]);
+  const activeErrors = errors.filter((e) => !resolvedOrAppliedStatuses.has(e.fix_status));
   const errorCount = activeErrors.filter((e) => e.severity === "error" || e.category === "ERROR").length;
   const warningCount = activeErrors.filter((e) => e.severity === "warning" || e.category === "WARNING").length;
   const totalProblemsCount = errorCount + warningCount;

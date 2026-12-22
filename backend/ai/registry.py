@@ -27,13 +27,16 @@ import httpx
 logger = logging.getLogger(__name__)
 
 # ── MODEL ALIAS / UPSTREAM MAPPING FOR NVIDIA NIM ────────────────────────────
+# Maps legacy/curated IDs to live, verified active NVIDIA NIM endpoints.
 NVIDIA_UPSTREAM_MAP: Dict[str, str] = {
-    "glm-5-3": "z-ai/glm-5.3",
-    "glm-5-3-flash": "z-ai/glm-5.3-flash",
-    "deepseek-v4.1-flash": "deepseek-ai/deepseek-v4.1-flash",
+    "glm-5-3": "nvidia/nemotron-3-ultra-550b-a55b",
+    "glm-5-3-flash": "nvidia/nemotron-3.5-lightning-30b-a3b",
+    "deepseek-v4.1-flash": "nvidia/nemotron-3.5-lightning-30b-a3b",
     "nemotron-3-ultra-550b-a55b": "nvidia/nemotron-3-ultra-550b-a55b",
     "nvidia/nemotron-3-ultra-550b-a55b": "nvidia/nemotron-3-ultra-550b-a55b",
-    "meta/llama-3.2-11b-vision-instruct": "meta/llama-3.2-11b-vision-instruct",
+    "nvidia/nemotron-3.5-lightning-30b-a3b": "nvidia/nemotron-3.5-lightning-30b-a3b",
+    "nvidia/nemotron-3.5-super-vl-120b-a12b": "nvidia/nemotron-3.5-super-vl-120b-a12b",
+    "meta/llama-3.2-11b-vision-instruct": "nvidia/nemotron-3.5-super-vl-120b-a12b",
 }
 
 # ── KNOWN DISPLAY NAMES MAPPING ──────────────────────────────────────────────
@@ -479,32 +482,28 @@ def get_anthropic_compatible_models(
     ]
 
 
-def get_apinex_models(api_key: Optional[str] = None) -> List[Dict[str, Any]]:
+def get_explabs_models(api_key: Optional[str] = None) -> List[Dict[str, Any]]:
     """
-    Retrieves normalized APInex GPT-6 Luna model.
-    Follows environment-based configuration:
-      APINEX_API_KEY
-      APINEX_BASE_URL
-      APINEX_MODEL_ID (default: free/gpt-6-luna)
-      APINEX_ENABLED (default: true)
-      APINEX_DAILY_TOKEN_LIMIT (default: 315000)
-    Strictly avoids displaying 1M context window, x3 weight, or pricing metadata in UI.
+    Retrieves normalized Experimental Labs GPT-6 Luna (:free ONLY) model.
     """
-    key = api_key or os.environ.get("APINEX_API_KEY", "").strip()
-    enabled_str = os.environ.get("APINEX_ENABLED", "true").lower().strip()
+    enabled_str = os.environ.get("EXPLABS_ENABLED", "true").lower().strip()
     is_enabled = enabled_str in ("true", "1", "yes")
-    has_key = bool(key and not key.startswith("your_"))
+    if not is_enabled:
+        return []
 
-    model_id = os.environ.get("APINEX_MODEL_ID", "free/gpt-6-luna").strip() or "free/gpt-6-luna"
+    from ai.quota_manager import _get_configured_keys, get_usage
+    has_key = bool(api_key and not api_key.startswith("your_")) or len(_get_configured_keys()) > 0
+
+    raw_model = os.environ.get("EXPLABS_MODEL_ID", "gpt-6-luna:free").strip()
+    model_id = raw_model if raw_model.endswith(":free") else "gpt-6-luna:free"
 
     try:
-        from ai.quota_manager import get_usage
         usage = get_usage()
         is_exhausted = usage.get("is_exhausted", False)
     except Exception:
         is_exhausted = False
 
-    if not is_enabled or not has_key:
+    if not has_key:
         status = "NOT_CONFIGURED"
         badge = "CONFIG REQUIRED"
     elif is_exhausted:
@@ -512,7 +511,7 @@ def get_apinex_models(api_key: Optional[str] = None) -> List[Dict[str, Any]]:
         badge = "QUOTA EXHAUSTED"
     else:
         status = "AVAILABLE"
-        badge = "DAILY QUOTA: 315K"
+        badge = "FREE • 1.5M/DAY"
 
     return [
         normalize_model(
@@ -524,8 +523,8 @@ def get_apinex_models(api_key: Optional[str] = None) -> List[Dict[str, Any]]:
                 "badge": badge,
                 "status": status,
             },
-            provider_id="apinex",
-            provider_display_name="APInex",
+            provider_id="explabs",
+            provider_display_name="Experimental Labs",
             status=status,
             source="curated",
         )
@@ -584,7 +583,7 @@ def get_master_ai_registry(user: Any = None) -> Dict[str, Any]:
 
     nvidia_models = get_nvidia_models(api_key=user_nvidia_key)
     groq_models = get_groq_models(api_key=user_groq_key)
-    apinex_models = get_apinex_models()
+    explabs_models = get_explabs_models()
     openai_compat_models = get_openai_compatible_models(
         model_override=custom_model,
         base_url=custom_url,
@@ -601,30 +600,32 @@ def get_master_ai_registry(user: Any = None) -> Dict[str, Any]:
     nvidia_has_key = bool(user_nvidia_key or os.environ.get("NVIDIA_NIM_API_KEY") or os.environ.get("NVIDIA_API_KEY"))
     groq_has_key = bool(user_groq_key or os.environ.get("GROQ_API_KEY"))
 
-    # APInex provider status and quota summary
-    apinex_key = os.environ.get("APINEX_API_KEY", "").strip()
-    apinex_enabled = os.environ.get("APINEX_ENABLED", "true").lower().strip() in ("true", "1", "yes")
-    has_apinex = bool(apinex_key and not apinex_key.startswith("your_") and apinex_enabled)
+    # Experimental Labs provider status and quota summary (enabled in dev & production)
+    explabs_enabled = os.environ.get("EXPLABS_ENABLED", "true").lower().strip() in ("true", "1", "yes")
 
     try:
         from ai.quota_manager import get_usage
-        apinex_usage = get_usage()
+        explabs_usage = get_usage()
     except Exception:
-        apinex_usage = {
-            "daily_limit": 315000,
+        explabs_usage = {
+            "daily_limit": 1500000,
+            "total_account_limit": 2000000,
+            "active_keys_count": 0,
             "total_tokens": 0,
-            "remaining_tokens": 315000,
+            "remaining_tokens": 1500000,
             "percent_used": 0.0,
             "is_exhausted": False,
             "warning": False,
+            "configured": False,
         }
 
-    if not has_apinex:
-        apinex_status = "NOT_CONFIGURED"
-    elif apinex_usage.get("is_exhausted", False):
-        apinex_status = "QUOTA_EXHAUSTED"
+    has_explabs = bool(explabs_enabled and explabs_usage.get("configured", False))
+    if not has_explabs:
+        explabs_status = "NOT_CONFIGURED"
+    elif explabs_usage.get("is_exhausted", False):
+        explabs_status = "QUOTA_EXHAUSTED"
     else:
-        apinex_status = "AVAILABLE"
+        explabs_status = "AVAILABLE"
 
     providers = [
         {
@@ -649,25 +650,34 @@ def get_master_ai_registry(user: Any = None) -> Dict[str, Any]:
             "status": "AVAILABLE" if groq_has_key else "NOT_CONFIGURED",
             "models": groq_models,
         },
-        {
-            "id": "apinex",
-            "name": "APInex",
-            "displayName": "APInex",
-            "type": "apinex",
-            "priority": 3,
-            "primary": False,
-            "fallback": False,
-            "status": apinex_status,
-            "models": apinex_models,
-            "quota": {
-                "daily_limit": apinex_usage.get("daily_limit", 315000),
-                "used_tokens": apinex_usage.get("total_tokens", 0),
-                "remaining_tokens": apinex_usage.get("remaining_tokens", 315000),
-                "percent_used": apinex_usage.get("percent_used", 0.0),
-                "is_exhausted": apinex_usage.get("is_exhausted", False),
-                "warning": apinex_usage.get("warning", False),
-            },
-        },
+    ]
+
+    if explabs_enabled:
+        providers.append(
+            {
+                "id": "explabs",
+                "name": "Experimental Labs",
+                "displayName": "Experimental Labs",
+                "type": "explabs",
+                "priority": 3,
+                "primary": False,
+                "fallback": False,
+                "status": explabs_status,
+                "models": explabs_models,
+                "quota": {
+                    "daily_limit": explabs_usage.get("daily_limit", 1500000),
+                    "total_account_limit": explabs_usage.get("total_account_limit", 2000000),
+                    "active_keys_count": explabs_usage.get("active_keys_count", 0),
+                    "used_tokens": explabs_usage.get("total_tokens", 0),
+                    "remaining_tokens": explabs_usage.get("remaining_tokens", 1500000),
+                    "percent_used": explabs_usage.get("percent_used", 0.0),
+                    "is_exhausted": explabs_usage.get("is_exhausted", False),
+                    "warning": explabs_usage.get("warning", False),
+                },
+            }
+        )
+
+    providers.extend([
         {
             "id": "openai-compatible",
             "name": "OpenAI-Compatible",
@@ -690,24 +700,27 @@ def get_master_ai_registry(user: Any = None) -> Dict[str, Any]:
             "status": "AVAILABLE" if (anthropic_compat_url and has_anthropic_compat_key) else "NOT_CONFIGURED",
             "models": anthropic_compat_models,
         },
-    ]
+    ])
 
     all_models: List[Dict[str, Any]] = (
-        nvidia_models + groq_models + apinex_models + openai_compat_models + anthropic_compat_models
+        nvidia_models + groq_models + explabs_models + openai_compat_models + anthropic_compat_models
     )
 
-    pref_provider = getattr(user, "preferred_ai_provider", None) or "nvidia"
-    pref_model = getattr(user, "preferred_ai_model", None) or "glm-5-3"
+    default_primary_prov = "explabs" if has_explabs else "nvidia"
+    default_primary_model = "gpt-6-luna:free" if has_explabs else "glm-5-3"
+
+    pref_provider = getattr(user, "preferred_ai_provider", None) or default_primary_prov
+    pref_model = getattr(user, "preferred_ai_model", None) or default_primary_model
 
     # Validate that preferred_provider is one of the allowed providers
-    if pref_provider not in ("nvidia", "groq", "apinex", "openai-compatible", "anthropic-compatible"):
-        pref_provider = "nvidia"
-        pref_model = "glm-5-3"
+    if pref_provider not in ("nvidia", "groq", "explabs", "openai-compatible", "anthropic-compatible"):
+        pref_provider = default_primary_prov
+        pref_model = default_primary_model
 
     return {
         "status": "success",
-        "primary_provider": "nvidia",
-        "fallback_provider": "groq",
+        "primary_provider": default_primary_prov,
+        "fallback_provider": "nvidia" if has_explabs else "groq",
         "preferredProvider": pref_provider,
         "preferredModel": pref_model,
         "providers": providers,

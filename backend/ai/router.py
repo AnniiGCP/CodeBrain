@@ -38,7 +38,7 @@ from ai.providers.openrouter_provider import OpenRouterProvider
 from ai.providers.custom_provider import CustomProvider
 from ai.providers.anthropic_provider import AnthropicProvider
 from ai.providers.anthropic_compatible_provider import AnthropicCompatibleProvider
-from ai.providers.apinex_provider import ApinexProvider
+from ai.providers.explabs_provider import ExplabsProvider
 from ai.issue_fix_router import route_issue_fix, clean_and_normalize_diff, IssueFixResult
 from pathlib import Path
 
@@ -55,7 +55,7 @@ logger.addHandler(_fh)
 _PROVIDERS: dict[str, AIProvider] = {
     "nvidia": NvidiaProvider(),
     "groq": GroqProvider(),
-    "apinex": ApinexProvider(),
+    "explabs": ExplabsProvider(),
     "openai-compatible": CustomProvider(),
     "custom": CustomProvider(),  # alias
     "anthropic-compatible": AnthropicCompatibleProvider(),
@@ -66,7 +66,7 @@ def _get_provider(name: str) -> AIProvider:
     provider = _PROVIDERS.get(name.lower().strip())
     if not provider:
         raise AIProviderError(
-            f"Unknown AI provider '{name}'. Supported: 'nvidia', 'groq', 'apinex', 'openai-compatible', 'anthropic-compatible'."
+            f"Unknown AI provider '{name}'. Supported: 'nvidia', 'groq', 'explabs', 'openai-compatible', 'anthropic-compatible'."
         )
     return provider
 
@@ -100,7 +100,7 @@ def _format_provider_diagnostic(provider: str, model: str, exc: Exception) -> st
     p_name = {
         "groq": "Groq",
         "nvidia": "NVIDIA",
-        "apinex": "APInex",
+        "explabs": "Experimental Labs",
         "openrouter": "OpenRouter",
         "custom": "OpenAI-Compatible",
         "openai-compatible": "OpenAI-Compatible",
@@ -112,7 +112,7 @@ def _format_provider_diagnostic(provider: str, model: str, exc: Exception) -> st
 
     # 0. Quota / daily token budget exhaustion
     if "daily token limit" in err_str.lower() or "daily budget" in err_str.lower() or "quota exhausted" in err_str.lower():
-        return f"{p_name} Daily Token Budget Exhausted (315,000 tokens reached for today)."
+        return f"{p_name} Daily Token Budget Exhausted (1,500,000 tokens reached for today)."
 
     # 1. Missing / Unconfigured Key
     if "not configured" in err_str.lower() or "not set" in err_str.lower():
@@ -274,9 +274,9 @@ async def _execute_stream_chat(
     tokens_yielded = 0
     first_target = targets[0]
 
-    # If APInex quota exhausted during pre-flight decision, notify user
-    if "APInex GPT-6 Luna has reached its daily token limit" in decision.get("reason", ""):
-        yield "data: [STATUS] APInex GPT-6 Luna has reached its daily token limit. CodeBrain has switched to another available AI model.\n\n"
+    # If Experimental Labs quota exhausted during pre-flight decision, notify user
+    if "Experimental Labs GPT-6 Luna has reached its daily token limit" in decision.get("reason", ""):
+        yield "data: [STATUS] Experimental Labs GPT-6 Luna has reached its daily token limit. CodeBrain has switched to another available AI model.\n\n"
 
     for idx, target in enumerate(targets):
         prov_name = target["provider"]
@@ -286,12 +286,12 @@ async def _execute_stream_chat(
         prov_instance = _get_provider(prov_name)
         stream_started = False
 
-        if is_fb and first_target["provider"] == "apinex" and idx == 1 and not tokens_yielded:
+        if is_fb and first_target["provider"] == "explabs" and idx == 1 and not tokens_yielded:
             prev_err = str(errors[0]) if errors else ""
             if "daily token limit" in prev_err.lower() or "quota" in prev_err.lower() or "budget" in prev_err.lower():
-                yield "data: [STATUS] APInex GPT-6 Luna has reached its daily token limit. CodeBrain has switched to another available AI model.\n\n"
+                yield "data: [STATUS] Experimental Labs GPT-6 Luna has reached its daily token limit. CodeBrain has switched to another available AI model.\n\n"
             else:
-                yield "data: [STATUS] APInex unavailable. CodeBrain switched to another available AI model.\n\n"
+                yield "data: [STATUS] Experimental Labs unavailable. CodeBrain switched to another available AI model.\n\n"
 
         try:
             async for token in prov_instance.stream_chat(

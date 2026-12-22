@@ -13,6 +13,7 @@ Exposes:
 from __future__ import annotations
 
 import logging
+import os
 from functools import lru_cache
 
 import numpy as np
@@ -63,8 +64,22 @@ def _l2_normalize(arr: np.ndarray) -> np.ndarray:
     return arr / norms
 
 
+def _is_low_memory_mode() -> bool:
+    """Returns True in constrained 512MB environments (Render / production) unless heavy embeddings are explicitly enabled."""
+    if os.environ.get("ENABLE_HEAVY_EMBEDDINGS", "").lower().strip() in ("true", "1", "yes"):
+        return False
+    if os.environ.get("LOW_MEMORY_MODE", "").lower().strip() in ("true", "1", "yes"):
+        return True
+    if os.environ.get("RENDER", "").lower().strip() in ("true", "1", "yes"):
+        return True
+    if os.environ.get("ENVIRONMENT", "").lower().strip() == "production":
+        return True
+    return False
+
+
 def _hash_embed(texts: list[str], dim: int = 384) -> np.ndarray:
-    """Lightweight deterministic feature embedding for low-memory environments."""
+    """Deterministic lightweight feature embedding (<1 MB RAM) for 512 MB environments."""
+    import zlib
     if not texts:
         return np.zeros((0, dim), dtype=np.float32)
     vectors = np.zeros((len(texts), dim), dtype=np.float32)
@@ -73,7 +88,7 @@ def _hash_embed(texts: list[str], dim: int = 384) -> np.ndarray:
         if not words:
             continue
         for w in words:
-            h = abs(hash(w)) % dim
+            h = zlib.crc32(w.encode("utf-8")) % dim
             vectors[i, h] += 1.0
     return _l2_normalize(vectors)
 
@@ -82,13 +97,15 @@ def embed_texts(texts: list[str]) -> np.ndarray:
     """Encode a list of texts → float32 array, L2-normalised (for inner-product == cosine)."""
     if not texts:
         return np.zeros((0, 384), dtype=np.float32)
+    if _is_low_memory_mode():
+        return _hash_embed(texts)
     try:
         import torch
         with torch.no_grad():
             model = get_model()
             vecs = model.encode(
                 texts,
-                batch_size=16,
+                batch_size=8,
                 show_progress_bar=False,
                 normalize_embeddings=False,
                 convert_to_numpy=True,

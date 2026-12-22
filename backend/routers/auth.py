@@ -1130,16 +1130,16 @@ def get_model_for_task_endpoint(
     )
 
 
-# ── GET /ai/apinex/quota (APInex Daily Token Quota Counter) ───────────────────
+# ── GET /ai/explabs/quota (Experimental Labs Daily Token Quota Counter) ────────
 
-@router.get("/ai/apinex/quota", summary="Get APInex GPT-6 Luna Daily Token Quota Status")
-@router.get("/ai/quota/apinex", summary="Get APInex GPT-6 Luna Daily Token Quota Status (alias)")
-def get_apinex_quota_endpoint(
+@router.get("/ai/explabs/quota", summary="Get Experimental Labs GPT-6 Luna Daily Token Quota Status")
+@router.get("/ai/quota/explabs", summary="Get Experimental Labs GPT-6 Luna Daily Token Quota Status (alias)")
+def get_explabs_quota_endpoint(
     current_user: Optional[User] = Depends(get_optional_user),
 ):
     """
-    Returns the server-authoritative daily token usage and quota status for APInex GPT-6 Luna.
-    Tracks consumed tokens against the configurable daily application budget of 315,000 tokens.
+    Returns the server-authoritative daily token usage and quota status for Experimental Labs GPT-6 Luna (:free).
+    Tracks consumed tokens against the configurable daily application budget of 1,500,000 tokens.
     Never exposes API secrets.
     """
     from ai.quota_manager import get_usage

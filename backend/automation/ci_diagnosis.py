@@ -270,7 +270,7 @@ Format your response in markdown. If you propose code changes, include a standar
             {"role": "system", "content": "You are a senior DevOps and software testing engineer. Provide precise diagnosis and minimal targeted unified diffs."},
             {"role": "user", "content": prompt},
         ]
-        res = router.complete(TaskType.CODE_FIX, messages, max_tokens=2000, temperature=0.1)
+        res = router.complete("CODE_FIX", messages, max_tokens=2000, temperature=0.1)
         ai_diagnosis = res.get("content", "")
 
         # Extract diff if present

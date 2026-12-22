@@ -146,6 +146,11 @@ export default function ErrorSuggestionCard({ report: initialReport, repoId, onS
 
       setReport(appliedReport);
       onStatusChange?.(currentReport.id, applyRes.fix_status);
+      window.dispatchEvent(
+        new CustomEvent("codebrain-error-resolved", {
+          detail: { id: currentReport.id, fix_status: applyRes.fix_status },
+        })
+      );
     } catch (err: unknown) {
       const msg = err instanceof Error ? err.message : String(err);
       setApplyError(msg);
@@ -431,7 +436,7 @@ export default function ErrorSuggestionCard({ report: initialReport, repoId, onS
           <div className="flex items-center gap-1.5 min-w-0">
             <span
               className={`w-1.5 h-1.5 rounded-full shrink-0 ${
-                currentReport.fix_provider === "apinex"
+                currentReport.fix_provider === "explabs"
                   ? "bg-emerald-400 shadow-[0_0_6px_rgba(52,211,153,0.6)]"
                   : currentReport.fix_provider === "nvidia"
                   ? "bg-green-500 shadow-[0_0_6px_rgba(34,197,94,0.6)]"
@@ -442,12 +447,12 @@ export default function ErrorSuggestionCard({ report: initialReport, repoId, onS
             />
             <span className="truncate text-gray-300 font-medium">
               {currentReport.fix_attribution || (
-                currentReport.fix_provider === "apinex"
-                  ? "Fixed using APInex GPT-6 Luna"
+                currentReport.fix_provider === "explabs"
+                  ? "Fixed using Experimental Labs GPT-6 Luna"
                   : currentReport.fix_provider === "nvidia"
-                  ? "APInex unavailable — fixed using NVIDIA"
+                  ? "Fixed using NVIDIA"
                   : currentReport.fix_provider === "groq"
-                  ? "APInex and NVIDIA failed — fixed using Groq"
+                  ? "Fixed using Groq"
                   : `Fixed using ${currentReport.fix_model || "AI Model"}`
               )}
             </span>

@@ -261,7 +261,7 @@ export const SettingsModal: FC<SettingsModalProps> = ({ isOpen, onClose }) => {
                       onChange={(e) => setPreferredProvider(e.target.value)}
                       className="w-full bg-[#12141a] border border-[#2d313d] focus:border-blue-500 rounded-lg px-3 py-2 text-xs text-white outline-none"
                     >
-                      <option value="">System Default (APInex → NVIDIA → Groq)</option>
+                      <option value="">System Default (NVIDIA → Groq)</option>
                       <option value="openai-compatible">OpenAI-Compatible Endpoint</option>
                       <option value="anthropic-compatible">Anthropic-Compatible Endpoint</option>
                     </select>
@@ -284,7 +284,7 @@ export const SettingsModal: FC<SettingsModalProps> = ({ isOpen, onClose }) => {
                     </span>
                   ) : (
                     <span>
-                      System default active: Developer models (APInex GPT-6 Luna first, NVIDIA second, Groq third) handle all tasks.
+                      System default active: Developer models (NVIDIA primary, Groq fallback) handle all tasks.
                     </span>
                   )}
                 </div>
@@ -496,7 +496,7 @@ export const SettingsModal: FC<SettingsModalProps> = ({ isOpen, onClose }) => {
 
               {/* Developer Pre-configured Models Notice */}
               <div className="text-[11px] text-gray-500 bg-[#161820] p-3 rounded-xl border border-[#262a36]">
-                <span className="text-gray-300 font-medium">Developer Pre-configured Pipeline:</span> APInex (GPT-6 Luna), NVIDIA NIM, and Groq are provided by default. When no custom endpoint is set as primary, CodeBrain automatically routes requests in the fixed developer order: APInex (1st) → NVIDIA (2nd) → Groq (3rd).
+                <span className="text-gray-300 font-medium">Developer Pre-configured Pipeline:</span> NVIDIA NIM and Groq are provided by default. When no custom endpoint is set as primary, CodeBrain automatically routes requests in the fixed developer order: NVIDIA (1st) → Groq (2nd).
               </div>
 
               {/* Actions */}
